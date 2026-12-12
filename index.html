@@ -173,6 +173,10 @@ header h1,header .sub{position:relative;z-index:1}
 .stat small{display:block;font-size:11.5px;opacity:.85;margin-top:4px;font-weight:700}
 .stat.alert b{color:#ffb59a}
 
+.anx-menu{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+.anx-menu .btn{text-align:center;text-decoration:none;display:block}
+.btn.zap{background:#25d366;color:#073b1f}
+
 /* Semana */
 .week{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 12px;margin:0 -2px;scrollbar-width:none;scroll-snap-type:x mandatory}
 .week::-webkit-scrollbar{display:none}
@@ -674,8 +678,49 @@ function iconeAnexo(a){ return /^image\//.test(a.tipo) ? '🖼️' : /pdf/.test(
 function tamanhoTxt(n){ return n > 1048576 ? (n/1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n/1024)) + ' KB'; }
 function anexosLinks(e){
   if (!e.anexos || !e.anexos.length) return '';
-  return `<div class="anx">${e.anexos.map(a => `<a href="${linkAnexo(a)}" target="_blank" rel="noopener">${iconeAnexo(a)} ${esc(a.nome)}</a>`).join('')}</div>`;
+  return `<div class="anx">${e.anexos.map(a => `<a href="${linkAnexo(a)}" data-anx="${a.id}" target="_blank" rel="noopener">${iconeAnexo(a)} ${esc(a.nome)}</a>`).join('')}</div>`;
 }
+
+// ---------- Menu do anexo: abrir, baixar, enviar pelo WhatsApp ----------
+function acharAnexo(id){
+  for (const lista of [S.eventos, S.tarefas]) for (const x of lista) { const a = (x.anexos || []).find(y => y.id === id); if (a) return { a, item: x }; }
+  return null;
+}
+async function arquivoDoAnexo(a){
+  const r = await fetch(linkAnexo(a)); if (!r.ok) throw new Error('falha ao baixar');
+  const b = await r.blob(); return new File([b], a.nome, { type: a.tipo || b.type || 'application/octet-stream' });
+}
+function menuAnexo(id){
+  const achado = acharAnexo(id); if (!achado) return;
+  const { a, item } = achado;
+  const quando = item.data ? dataLonga(item.data) + (item.hora ? ' às ' + item.hora.slice(0, 5) : '') : '';
+  abrir(`<h2>${iconeAnexo(a)} ${esc(a.nome)}</h2>
+    <div style="font-size:14px;color:var(--muted);margin-bottom:6px">${esc(item.nome)}${quando ? ' · ' + esc(quando) : ''} · ${tamanhoTxt(a.tamanho || 0)}</div>
+    <div class="anx-menu">
+      <a class="btn sec" href="${linkAnexo(a)}" target="_blank" rel="noopener">👁️ Abrir</a>
+      <a class="btn sec" href="${linkAnexo(a)}&baixar=1" download="${esc(a.nome)}">⬇️ Baixar</a>
+      <button class="btn zap" id="anxZap">📲 Enviar pelo WhatsApp</button>
+    </div>`);
+  $('#anxZap').onclick = async ev => {
+    const btn = ev.currentTarget, legenda = `${item.nome}${quando ? ' — ' + quando : ''}`;
+    btn.disabled = true; btn.textContent = 'Preparando…';
+    try {
+      const f = await arquivoDoAnexo(a);
+      if (navigator.canShare && navigator.canShare({ files: [f] })) {
+        // Abre a lista de compartilhar do celular: escolha WhatsApp e o contato/grupo
+        await navigator.share({ files: [f], title: a.nome, text: legenda });
+        fechar(); return;
+      }
+    } catch (err) { if (err && err.name === 'AbortError') { btn.disabled = false; btn.textContent = '📲 Enviar pelo WhatsApp'; return; } }
+    // Sem compartilhamento de arquivo (ex.: computador): manda o link pelo WhatsApp
+    window.open('https://wa.me/?text=' + encodeURIComponent(`${legenda}\n📎 ${a.nome}: ${location.origin}${linkAnexo(a)}`), '_blank');
+    btn.disabled = false; btn.textContent = '📲 Enviar pelo WhatsApp';
+  };
+}
+document.addEventListener('click', e => {
+  const l = e.target.closest('[data-anx]'); if (!l) return;
+  e.preventDefault(); e.stopPropagation(); vibrar(); menuAnexo(l.dataset.anx);
+}, true);
 
 // Lê o arquivo; fotos grandes são reduzidas para caber no limite
 const LIMITE_ANEXO = 3 * 1024 * 1024;

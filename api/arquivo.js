@@ -19,7 +19,8 @@ export default async function handler(req, res) {
       const nome = String(req.query.nome || 'anexo').replace(/["\r\n]/g, '');
       const tipo = String(req.query.tipo || 'application/octet-stream').replace(/[^\w.+\/-]/g, '');
       res.setHeader('Content-Type', tipo || 'application/octet-stream');
-      res.setHeader('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(nome)}`);
+      const modo = req.query.baixar ? 'attachment' : 'inline';
+      res.setHeader('Content-Disposition', `${modo}; filename="${nome.replace(/[^\x20-\x7e]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(nome)}`);
       res.setHeader('Cache-Control', 'private, max-age=86400');
       return res.status(200).send(Buffer.from(b64, 'base64'));
     }
