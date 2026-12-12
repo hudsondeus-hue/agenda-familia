@@ -173,6 +173,11 @@ header h1,header .sub{position:relative;z-index:1}
 .stat small{display:block;font-size:11.5px;opacity:.85;margin-top:4px;font-weight:700}
 .stat.alert b{color:#ffb59a}
 
+.zap-btn{position:relative;z-index:1;margin-top:12px;width:100%;display:flex;align-items:center;justify-content:center;gap:9px;border:0;border-radius:14px;padding:12px;background:#25d366;color:#073b1f;font-weight:800;font-size:15px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.18);transition:transform .15s}
+.zap-btn:active{transform:scale(.97)}
+.zap-prev{background:#e7f7ee;border:1.5px solid #bfe8cf;border-radius:12px;padding:12px;font-size:13.5px;line-height:1.45;white-space:pre-wrap;max-height:42vh;overflow:auto;font-family:system-ui,sans-serif}
+.btn.zap{background:#25d366;color:#073b1f}
+
 /* Semana */
 .week{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 12px;margin:0 -2px;scrollbar-width:none;scroll-snap-type:x mandatory}
 .week::-webkit-scrollbar{display:none}
@@ -281,6 +286,7 @@ nav button.on::before{content:"";position:absolute;top:0;left:30%;right:30%;heig
       <button class="stat" data-go="mercado"><b id="stMk">0</b><small>🛒 para comprar</small></button>
       <button class="stat" data-go="acoes" id="stAcBox"><b id="stAc">0</b><small id="stAcTxt">✅ ações abertas</small></button>
     </div>
+    <button class="zap-btn" id="zapBtn"><svg viewBox="0 0 32 32" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3zm0 23.6c-2 0-3.9-.5-5.6-1.5l-.4-.2-3.9 1 1-3.8-.3-.4A10.6 10.6 0 1 1 16 26.6zm5.8-7.9c-.3-.2-1.9-.9-2.2-1s-.5-.2-.7.2-.8 1-1 1.2-.4.2-.7.1a8.7 8.7 0 0 1-4.3-3.8c-.3-.6.3-.5.9-1.7.1-.2 0-.4 0-.5l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6a1.2 1.2 0 0 0-.9.4 3.7 3.7 0 0 0-1.1 2.7 6.5 6.5 0 0 0 1.3 3.4 14.6 14.6 0 0 0 5.6 5c2.1.9 2.9 1 4 .8a3.4 3.4 0 0 0 2.2-1.6 2.8 2.8 0 0 0 .2-1.6c-.1-.1-.3-.2-.6-.3z"/></svg>Enviar agenda no WhatsApp</button>
   </header>
 
   <main id="main">
@@ -353,7 +359,7 @@ nav button.on::before{content:"";position:absolute;top:0;left:30%;right:30%;heig
           <li>O bot responde com a sua <b>APIKEY</b>. Cadastre-a aqui no seu nome, junto com seu número (com 55 e DDD).</li>
           <li>Toque em <b>Testar</b> para conferir.</li>
         </ol>
-        Os avisos chegam todo dia entre 6h e 7h da manhã, com os eventos do dia e as tarefas escolares de hoje e amanhã.
+        Se o CallMeBot não responder, use o botão verde <b>Enviar agenda no WhatsApp</b>, no topo do app: ele abre o WhatsApp com a agenda pronta para enviar.
       </div>
     </section>
   </main>
@@ -1083,6 +1089,62 @@ $('#mkLimpar').onclick = async () => {
   if (!confirm('Remover da lista todos os itens já comprados?')) return;
   await op(db.from('supermercado').delete().eq('comprado', true), 'Lista limpa');
 };
+// ---------- Enviar agenda pelo WhatsApp (abre o WhatsApp com o texto pronto) ----------
+const ZAP = { per:'hoje', quem:'todos' };
+const negrito = t => `*${t}*`;
+function textoAgenda(){
+  const hoje = hojeISO(), fim = ZAP.per === 'hoje' ? hoje : ZAP.per === 'amanha' ? addDias(hoje, 1) : addDias(hoje, 6);
+  const ini = ZAP.per === 'amanha' ? addDias(hoje, 1) : hoje;
+  const minha = x => ZAP.quem === 'todos' || !x.membros || !x.membros.length || x.membros.includes(ZAP.quem);
+  const nomes = x => x.membros && x.membros.length ? x.membros.map(id => membro(id)?.nome).filter(Boolean).join(', ') : 'Família toda';
+  const evs = S.eventos.filter(e => e.data >= ini && e.data <= fim && minha(e));
+  const tfs = S.tarefas.filter(t => !t.feito && t.data <= addDias(fim, ZAP.per === 'semana' ? 0 : 1) && t.data >= ini && minha(t));
+  const atras = S.tarefas.filter(t => !t.feito && t.data < hoje && minha(t));
+  const base = location.origin;
+  const anexos = x => (x.anexos || []).map(a => `\n📎 ${a.nome}: ${base}${linkAnexo(a)}`).join('');
+  const quemTxt = ZAP.quem === 'todos' ? '' : ` — ${membro(ZAP.quem)?.nome || ''}`;
+  const titulo = ZAP.per === 'hoje' ? `hoje, ${dataLonga(hoje)}` : ZAP.per === 'amanha' ? `amanhã, ${dataLonga(ini)}` : `próximos 7 dias`;
+  let t = `📅 ${negrito('Agenda Família de Deus' + quemTxt)}\n${titulo.charAt(0).toUpperCase() + titulo.slice(1)}`;
+  if (!evs.length && !tfs.length && !atras.length) return t + '\n\nNada marcado. 🙌';
+  let ultimo = '';
+  for (const e of evs) {
+    if (ZAP.per === 'semana' && e.data !== ultimo) { ultimo = e.data; t += `\n\n🗓️ ${negrito(dataLonga(e.data))}`; } else t += '\n';
+    t += `\n⏰ ${negrito(e.hora ? e.hora.slice(0,5) : 'Dia todo')} — ${negrito(e.nome)}\n👤 ${nomes(e)}`;
+    if (e.descricao) t += `\n📝 ${e.descricao}`;
+    t += anexos(e);
+  }
+  if (tfs.length || atras.length) {
+    t += `\n\n🎒 ${negrito('Tarefas escolares')}`;
+    for (const x of atras.concat(tfs)) {
+      const q = x.data < hoje ? '⚠️ ATRASADA' : x.data === hoje ? 'entrega HOJE' : x.data === addDias(hoje, 1) ? 'entrega amanhã' : 'entrega ' + dataCurta(x.data);
+      t += `\n\n📚 ${negrito(x.nome)}${x.materia ? ` (${x.materia})` : ''} — ${q}`;
+      if (x.membros && x.membros.length) t += `\n👤 ${nomes(x)}`;
+      if (x.descricao) t += `\n📝 ${x.descricao}`;
+      t += anexos(x);
+    }
+  }
+  return t;
+}
+function abrirZap(){
+  const desenhar = () => {
+    $('#zpPer').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.z === ZAP.per));
+    $('#zpQuem').querySelectorAll('.chip').forEach(b => b.classList.toggle('on', b.dataset.zq === ZAP.quem));
+    $('#zpPrev').textContent = textoAgenda().replace(/\*/g, '');
+  };
+  abrir(`<h2>Enviar no WhatsApp</h2>
+    <div style="font-size:14px;color:var(--muted);margin-bottom:10px">Escolha o período e de quem. O WhatsApp abre com o texto pronto: é só escolher a conversa (ou o grupo da família) e enviar.</div>
+    <div class="seg" id="zpPer"><button data-z="hoje">Hoje</button><button data-z="amanha">Amanhã</button><button data-z="semana">7 dias</button></div>
+    <div class="chips" id="zpQuem"><button class="chip" data-zq="todos">Todos</button>${S.membros.map(m => `<button class="chip" data-zq="${m.id}"><span class="dot" style="background:${esc(m.cor)}"></span>${esc(m.nome)}</button>`).join('')}</div>
+    <label>Prévia</label><div class="zap-prev" id="zpPrev"></div>
+    <div class="actions"><button class="btn sec" id="zpCopiar">Copiar texto</button><button class="btn zap" id="zpEnviar">Abrir WhatsApp</button></div>`);
+  desenhar();
+  $('#zpPer').onclick = e => { const b = e.target.closest('[data-z]'); if (b) { ZAP.per = b.dataset.z; vibrar(); desenhar(); } };
+  $('#zpQuem').onclick = e => { const b = e.target.closest('[data-zq]'); if (b) { ZAP.quem = b.dataset.zq; vibrar(); desenhar(); } };
+  $('#zpEnviar').onclick = () => { window.open('https://wa.me/?text=' + encodeURIComponent(textoAgenda()), '_blank'); };
+  $('#zpCopiar').onclick = async () => { try { await navigator.clipboard.writeText(textoAgenda()); toast('Texto copiado'); } catch { toast('Não consegui copiar'); } };
+}
+$('#zapBtn').onclick = () => { vibrar(); abrirZap(); };
+
 $('#mkShare').onclick = () => {
   const pend = S.mercado.filter(i => !i.comprado);
   if (!pend.length) return toast('A lista está vazia');
