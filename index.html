@@ -413,6 +413,15 @@ nav button.gear:active .i{transform:rotate(45deg)}
 .cfg-h{font-family:Montserrat,system-ui,sans-serif;font-size:20px;margin:4px 2px 6px}
 .cfg-t{font-size:12px;font-weight:800;letter-spacing:.7px;text-transform:uppercase;color:var(--muted);margin:16px 4px 8px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .cfg-t small{text-transform:none;letter-spacing:0;font-weight:700;font-size:12px}
+.mk-quem{margin-top:10px}
+.mk-quem>span{display:block;font-size:12px;font-weight:800;color:var(--muted);margin:0 2px 6px}
+.mk-quem .chips{padding:2px 2px 4px;margin:0;flex-wrap:wrap;overflow:visible}
+.mk-quem .chip{padding:6px 11px;font-size:13px}
+.pedido{display:inline-flex;align-items:center;gap:6px;margin-top:5px;font-size:12.5px;color:var(--muted);background:color-mix(in srgb,var(--c) 10%,#fff);border:1px solid color-mix(in srgb,var(--c) 25%,#fff);padding:2px 9px 2px 2px;border-radius:999px}
+.pedido b{color:var(--ink)}
+.pedido .av{width:20px;height:20px;border-radius:50%;background:var(--c);color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center}
+.pedido.sem{padding:2px 9px;background:var(--chip);border-color:transparent}
+.li.done .pedido{opacity:.7}
 </style>
 </head>
 <body>
@@ -462,6 +471,7 @@ nav button.gear:active .i{transform:rotate(45deg)}
           <input id="mkQtd" placeholder="Qtd" style="max-width:80px" autocomplete="off">
           <button class="btn add" type="submit">+</button>
         </div>
+        <div class="mk-quem"><span>Quem está pedindo?</span><div class="chips" id="mkQuem"></div></div>
         <div id="mkFreq"></div>
       </form>
       <div id="mkProg"></div>
@@ -1015,13 +1025,16 @@ function renderMercado(){
   $('#mkFreq').innerHTML = sug.length ? `<div class="freq-t">Toque para adicionar de novo</div><div class="freq">${sug.map(x =>
     `<button type="button" data-add="${esc(x.nome)}">${iconeDe(ICONES_MK, x.nome, '＋')} ${esc(x.nome)}</button>`).join('')}</div>` : '';
 
+  if (!UI.mkQuem || !membro(UI.mkQuem)) UI.mkQuem = euSou() || (S.membros[0] && S.membros[0].id) || '';
+  $('#mkQuem').innerHTML = S.membros.map(m => `<button type="button" class="chip ${UI.mkQuem===m.id?'on':''}" data-mq="${m.id}"><span class="dot" style="background:${esc(m.cor)}"></span>${esc(m.nome)}</button>`).join('');
   const linha = (i, k) => {
     const m = membro(i.adicionado_por);
     return `<div class="li anim ${i.comprado?'done':''}" data-tg="${i.id}" style="animation-delay:${Math.min(k, 10) * 25}ms">
       <button class="check ${i.comprado?'on':''}" data-tg="${i.id}" aria-label="Marcar"></button>
       <span class="em">${iconeDe(ICONES_MK, i.item, '🛍️')}</span>
       <div class="body"><div class="t">${esc(i.item)}${i.quantidade ? `<span class="qty">${esc(i.quantidade)}</span>` : ''}</div>
-      ${m ? `<div class="m"><span class="dot" style="background:${esc(m.cor)};width:8px;height:8px"></span>${esc(m.nome)}</div>` : ''}</div>
+      ${m ? `<div class="pedido" style="--c:${esc(m.cor)}"><span class="av">${esc(inicial(m.nome))}</span>Pedido por <b>${esc(m.nome)}</b></div>`
+          : '<div class="pedido sem">Pedido por <b>—</b></div>'}</div>
       <button class="x" data-rm="${i.id}" aria-label="Remover">×</button>
     </div>`;
   };
@@ -1248,14 +1261,16 @@ document.querySelector('.stats').onclick = e => { const b = e.target.closest('[d
 $('#mkForm').onsubmit = async e => {
   e.preventDefault();
   const item = $('#mkItem').value.trim(); if (!item) return;
-  const dados = { item, quantidade: $('#mkQtd').value.trim() || null, adicionado_por: euSou() || null };
+  const dados = { item, quantidade: $('#mkQtd').value.trim() || null, adicionado_por: UI.mkQuem || euSou() || null };
   lembrarItem(item); vibrar();
   $('#mkItem').value = ''; $('#mkQtd').value = ''; $('#mkItem').focus();
   await op(db.from('supermercado').insert(dados));
 };
 document.getElementById('s-mercado').addEventListener('click', async e => {
+  const mq = e.target.closest('[data-mq]');
+  if (mq) { UI.mkQuem = mq.dataset.mq; vibrar(); $('#mkQuem').querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === mq)); return; }
   const add = e.target.closest('[data-add]');
-  if (add) { vibrar(); lembrarItem(add.dataset.add); return op(db.from('supermercado').insert({ item: add.dataset.add, adicionado_por: euSou() || null }), 'Adicionado: ' + add.dataset.add); }
+  if (add) { vibrar(); lembrarItem(add.dataset.add); return op(db.from('supermercado').insert({ item: add.dataset.add, adicionado_por: UI.mkQuem || euSou() || null }), 'Adicionado: ' + add.dataset.add); }
   const rm = e.target.closest('[data-rm]');
   if (rm) { vibrar(); return op(db.from('supermercado').delete().eq('id', rm.dataset.rm)); }
   const tg = e.target.closest('[data-tg]');
