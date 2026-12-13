@@ -7,8 +7,8 @@ self.addEventListener('push', e => {
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data ? e.data.text() : '' }; }
   e.waitUntil(self.registration.showNotification(d.title || 'Agenda Família de Deus', {
     body: d.body || '',
-    icon: '/icones/icone-192.png',
-    badge: '/icones/icone-192.png',
+    icon: '/icones/icone-192-azul.png',
+    badge: '/icones/icone-192-azul.png',
     tag: d.tag || 'agenda',
     renotify: true,
     data: { url: d.url || '/' }
