@@ -1,6 +1,7 @@
-// Roda todo dia de manhã (ver vercel.json) e manda no WhatsApp os eventos do dia.
+// Roda todo dia de manhã (ver vercel.json) e avisa os eventos do dia por notificação do app (e WhatsApp, se configurado).
 // Cada membro recebe os eventos marcados para ele + os eventos da família toda.
 import { lerTudo, hojeBR, enviarWhatsApp, espera } from './_lib.js';
+import { enviarPush } from './_push.js';
 
 const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 
@@ -62,8 +63,24 @@ export default async function handler(req, res) {
       if (linhas.length) texto += '\n\n' + linhas.join('\n\n');
       if (linhasTarefas.length) texto += '\n\n🎒 *Tarefas escolares*\n\n' + linhasTarefas.join('\n\n');
 
-      enviados.push(await enviarWhatsApp(membro, texto));
-      await espera(1500); // evita bloqueio por excesso de mensagens seguidas
+      // 1) Notificação do próprio app (resumo curto)
+      const resumo = [
+        ...meus.map(e => `${e.hora ? e.hora.slice(0, 5) : 'Dia todo'} · ${e.nome}`),
+        ...minhasTarefas.map(t => `📚 ${t.nome}${t.materia ? ` (${t.materia})` : ''} · entrega ${t.data === hoje ? 'hoje' : 'amanhã'}`)
+      ];
+      let push = { aparelhos: 0, entregues: 0 };
+      try {
+        push = await enviarPush(membro.id, {
+          title: `Bom dia, ${membro.nome}! ☀️ ${meus.length ? meus.length + ' evento' + (meus.length > 1 ? 's' : '') + ' hoje' : 'Tarefas da escola'}`,
+          body: resumo.slice(0, 6).join('\n') + (resumo.length > 6 ? `\n+${resumo.length - 6}…` : ''),
+          tag: 'agenda-' + hoje, url: '/'
+        });
+      } catch (e) { push.erro = String(e.message || e); }
+
+      // 2) WhatsApp pelo CallMeBot, só para quem tem a chave cadastrada
+      const zap = membro.telefone && membro.apikey ? await enviarWhatsApp(membro, texto) : null;
+      enviados.push({ membro: membro.nome, push, whatsapp: zap });
+      if (zap) await espera(1500); // evita bloqueio por excesso de mensagens seguidas
     }
 
     return res.status(200).json({ hoje, eventos: eventos.length, enviados });

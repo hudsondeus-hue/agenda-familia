@@ -1,7 +1,7 @@
 # Agenda Família de Deus — como colocar no ar
 
 App com 5 abas: **Agenda**, **Escola** (tarefas escolares), **Supermercado**, **Ações Futuras** e **Família**.
-Toda manhã, entre 6h e 7h, cada pessoa recebe no WhatsApp os eventos do dia dela + os da família toda, e as tarefas escolares que vencem hoje ou amanhã.
+Toda manhã, entre 6h e 7h, cada pessoa recebe uma notificação no celular (e, se tiver o CallMeBot, também no WhatsApp) com os eventos do dia dela + os da família toda, e as tarefas escolares que vencem hoje ou amanhã.
 
 Usa apenas **GitHub** + **Vercel** (o banco de dados é o Neon Postgres, ativado dentro da própria Vercel, plano grátis) e o **CallMeBot** (WhatsApp, grátis).
 
@@ -38,3 +38,8 @@ Não precisa criar tabelas: o app cria tudo sozinho no primeiro acesso.
 - **Atualização:** o app recarrega sozinho a cada 20 segundos e sempre que você volta para ele.
 - **Segurança:** sem login — compartilhe o link só com a família.
 - **Plano grátis do Neon:** 0,5 GB de dados — anos de uso para uma família.
+
+## Notificações no celular
+- Cada pessoa, no próprio celular: abra o app → aba **Família** → escolha **"Neste aparelho, eu sou"** → **Ativar notificações** → Permitir.
+- **iPhone:** primeiro adicione o app à Tela de Início (Safari → Compartilhar → Adicionar à Tela de Início) e abra pelo ícone. Requer iOS 16.4+.
+- As chaves das notificações são criadas sozinhas e guardadas no banco; não há nada para configurar na Vercel.

@@ -177,6 +177,16 @@ header h1,header .sub{position:relative;z-index:1}
 .anx-menu .btn{text-align:center;text-decoration:none;display:block}
 .btn.zap{background:#25d366;color:#073b1f}
 
+.notif{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);padding:14px;margin-bottom:14px}
+.notif h3{margin:0 0 4px;font-size:16px;display:flex;align-items:center;gap:8px}
+.notif p{margin:4px 0 10px;font-size:14px;color:var(--muted);line-height:1.45}
+.notif .ok{color:var(--ok);font-weight:800}
+.notif .row{display:flex;gap:8px;flex-wrap:wrap}
+.notif .row .btn{flex:1;min-width:120px}
+.notif ol{margin:6px 0 0;padding-left:20px;font-size:14px;line-height:1.55}
+.notif-cta{position:relative;z-index:1;margin-top:12px;width:100%;border:0;border-radius:14px;padding:11px 14px;background:#f4c9b3;color:#5a2a14;font-weight:800;font-size:14px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;text-align:left}
+.notif-cta[hidden]{display:none}
+
 /* Semana */
 .week{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 12px;margin:0 -2px;scrollbar-width:none;scroll-snap-type:x mandatory}
 .week::-webkit-scrollbar{display:none}
@@ -285,6 +295,7 @@ nav button.on::before{content:"";position:absolute;top:0;left:30%;right:30%;heig
       <button class="stat" data-go="mercado"><b id="stMk">0</b><small>🛒 para comprar</small></button>
       <button class="stat" data-go="acoes" id="stAcBox"><b id="stAc">0</b><small id="stAcTxt">✅ ações abertas</small></button>
     </div>
+    <button class="notif-cta" id="notifCta" hidden>🔔 Ative as notificações da agenda neste celular <b>›</b></button>
   </header>
 
   <main id="main">
@@ -348,16 +359,13 @@ nav button.on::before{content:"";position:absolute;top:0;left:30%;right:30%;heig
       <div class="me-box">👋 Neste aparelho, eu sou:
         <select id="euSou"></select>
       </div>
+      <div class="notif" id="notifBox"></div>
       <div id="fmLista"></div>
       <div class="help">
-        <b>Como ativar o aviso no WhatsApp (uma vez por pessoa)</b>
-        <ol>
-          <li>Abra <a href="https://www.callmebot.com/blog/free-api-whatsapp-messages/" target="_blank" rel="noopener">a página do CallMeBot</a> e salve nos contatos o número do bot que aparece lá.</li>
-          <li>No WhatsApp, mande para esse contato: <b>I allow callmebot to send me messages</b></li>
-          <li>O bot responde com a sua <b>APIKEY</b>. Cadastre-a aqui no seu nome, junto com seu número (com 55 e DDD).</li>
-          <li>Toque em <b>Testar</b> para conferir.</li>
-        </ol>
-        Os avisos chegam todo dia entre 6h e 7h da manhã, com os eventos do dia e as tarefas escolares de hoje e amanhã.
+        <b>Aviso pelo WhatsApp (opcional)</b><br>
+        Além da notificação do app, quem conseguir a chave do CallMeBot também recebe a agenda no WhatsApp: salve o número do bot que aparece na
+        <a href="https://www.callmebot.com/blog/free-api-whatsapp-messages/" target="_blank" rel="noopener">página do CallMeBot</a>, mande
+        <b>I allow callmebot to send me messages</b> e cadastre a APIKEY que ele responder no seu nome.
       </div>
     </section>
   </main>
@@ -990,6 +998,7 @@ function formAcao(a){
 
 // ================== Família ==================
 function renderFamilia(){
+  renderNotif();
   const eu = euSou();
   $('#euSou').innerHTML = `<option value="">— escolha —</option>` + S.membros.map(m => `<option value="${m.id}" ${eu===m.id?'selected':''}>${esc(m.nome)}</option>`).join('');
   if (!S.membros.length) { $('#fmLista').innerHTML = `<div class="empty"><div class="ic">👨‍👩‍👧‍👦</div>Ninguém cadastrado ainda.<br>Toque no <b>+</b> para adicionar as pessoas da família.</div>`; return; }
@@ -1050,6 +1059,7 @@ function irPara(tab){
   $('#tabTitle').textContent = TITULOS[tab];
   $('#fab').style.display = tab === 'mercado' ? 'none' : '';
   lsSet('agenda_tab', tab);
+  if (typeof renderNotif === 'function' && $('#notifBox')) renderNotif();
   window.scrollTo(0, 0);
 }
 document.querySelector('nav').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) irPara(b.dataset.tab); };
@@ -1157,7 +1167,7 @@ $('#acLista').onclick = async e => {
   const c = e.target.closest('[data-ac]'); if (c) formAcao(S.acoes.find(x => x.id === c.dataset.ac));
 };
 
-$('#euSou').onchange = e => { lsSet('agenda_eu', e.target.value); renderHeader(); toast('Pronto! Seus itens sairão no seu nome'); };
+$('#euSou').onchange = e => { lsSet('agenda_eu', e.target.value); renderHeader(); iniciarPush(); toast('Pronto! Seus itens sairão no seu nome'); };
 $('#fmLista').onclick = async e => {
   const t = e.target.closest('[data-test]');
   if (t) {
@@ -1170,6 +1180,78 @@ $('#fmLista').onclick = async e => {
   }
   const c = e.target.closest('[data-mb]'); if (c) formMembro(membro(c.dataset.mb));
 };
+
+// ================== Notificações do app ==================
+const PUSH = { reg: null, sub: null };
+const ehIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const instalado = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const pushSuportado = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+function b64ParaBytes(s){ const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); }
+async function iniciarPush(){
+  if (!('serviceWorker' in navigator)) return;
+  try { PUSH.reg = await navigator.serviceWorker.register('/sw.js'); PUSH.sub = PUSH.reg.pushManager ? await PUSH.reg.pushManager.getSubscription() : null; } catch {}
+  // Mantém a inscrição ligada à pessoa escolhida neste aparelho
+  if (PUSH.sub && euSou()) fetch('/api/push', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ acao:'inscrever', membro: euSou(), subscription: PUSH.sub.toJSON(), aparelho: navigator.userAgent.slice(0, 80) }) }).catch(() => {});
+  renderNotif();
+}
+async function ativarPush(){
+  if (!euSou()) { toast('Escolha primeiro quem você é, aqui em cima'); $('#euSou').focus(); return; }
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') { renderNotif(); return toast('Notificações não permitidas'); }
+  try {
+    PUSH.reg ||= await navigator.serviceWorker.register('/sw.js');
+    await navigator.serviceWorker.ready;
+    const { publicKey } = await (await fetch('/api/push')).json();
+    PUSH.sub = await PUSH.reg.pushManager.getSubscription() || await PUSH.reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ParaBytes(publicKey) });
+    const r = await fetch('/api/push', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ acao:'inscrever', membro: euSou(), subscription: PUSH.sub.toJSON(), aparelho: navigator.userAgent.slice(0, 80) }) });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).erro || 'falha');
+    vibrar([15, 40, 15]); toast('Notificações ativadas! 🔔'); renderNotif(); testarPush();
+  } catch (e) { toast('Não consegui ativar: ' + e.message); }
+}
+async function desativarPush(){
+  if (PUSH.sub) {
+    await fetch('/api/push', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ acao:'remover', endpoint: PUSH.sub.endpoint }) }).catch(() => {});
+    await PUSH.sub.unsubscribe().catch(() => {}); PUSH.sub = null;
+  }
+  toast('Notificações desativadas neste aparelho'); renderNotif();
+}
+async function testarPush(){
+  try {
+    const r = await fetch('/api/push', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ acao:'testar', membro: euSou() }) });
+    toast(r.ok ? 'Notificação de teste enviada' : 'O teste falhou: tente desativar e ativar de novo');
+  } catch { toast('Sem conexão com o servidor'); }
+}
+function renderNotif(){
+  const box = $('#notifBox'); if (!box) return;
+  const cta = $('#notifCta');
+  const ativo = !!PUSH.sub && pushSuportado && Notification.permission === 'granted';
+  let html;
+  if (ehIOS && !instalado) {
+    html = `<h3>🔔 Notificações no iPhone</h3><p>No iPhone, as notificações só funcionam com o app instalado na tela inicial:</p>
+      <ol><li>No Safari, toque em <b>Compartilhar</b> (quadrado com seta).</li><li>Toque em <b>Adicionar à Tela de Início</b>.</li>
+      <li>Abra o app pelo ícone novo e volte aqui para ativar.</li></ol><p style="margin-top:8px">Precisa do iOS 16.4 ou mais novo.</p>`;
+  } else if (!pushSuportado) {
+    html = `<h3>🔔 Notificações</h3><p>Este navegador não aceita notificações. No Android, use o <b>Chrome</b>; no iPhone, o <b>Safari</b> com o app na tela inicial.</p>`;
+  } else if (Notification.permission === 'denied') {
+    html = `<h3>🔔 Notificações bloqueadas</h3><p>As notificações deste app estão bloqueadas no celular. Para liberar:</p>
+      <ol><li><b>Android:</b> toque no cadeado ao lado do endereço (ou segure o ícone do app) → <b>Notificações</b> → Permitir.</li>
+      <li><b>iPhone:</b> Ajustes → Notificações → <b>Agenda Família de Deus</b> → Permitir.</li></ol>`;
+  } else if (ativo) {
+    const m = membro(euSou());
+    html = `<h3>🔔 Notificações <span class="ok">ativadas ✓</span></h3><p>Este aparelho recebe, entre 6h e 7h, os eventos e as tarefas de <b>${esc(m ? m.nome : '—')}</b> e da família toda.</p>
+      <div class="row"><button class="btn sec" id="ntTestar">Testar</button><button class="btn danger" id="ntDesativar">Desativar</button></div>`;
+  } else {
+    html = `<h3>🔔 Notificações neste aparelho</h3><p>Receba todo dia, entre 6h e 7h, um aviso com os eventos e as tarefas escolares do dia.</p>
+      ${euSou() ? '' : '<p><b>Antes, escolha acima quem você é.</b></p>'}<button class="btn" id="ntAtivar">Ativar notificações</button>`;
+  }
+  box.innerHTML = html;
+  $('#ntAtivar') && ($('#ntAtivar').onclick = ativarPush);
+  $('#ntTestar') && ($('#ntTestar').onclick = testarPush);
+  $('#ntDesativar') && ($('#ntDesativar').onclick = desativarPush);
+  let fechado = false; try { fechado = sessionStorage.getItem('notif_cta') === '0'; } catch {}
+  cta.hidden = ativo || fechado || UI.tab === 'familia' || (Notification && pushSuportado && Notification.permission === 'denied') || (!pushSuportado && !ehIOS);
+}
+$('#notifCta').onclick = () => { try { sessionStorage.setItem('notif_cta', '0'); } catch {} $('#notifCta').hidden = true; irPara('familia'); setTimeout(() => $('#notifBox').scrollIntoView({ behavior:'smooth', block:'center' }), 150); };
 
 // ================== Início ==================
 async function telaConfig(){
@@ -1195,7 +1277,7 @@ async function iniciar(){
   setInterval(() => { if (!document.hidden && !$('#ov').classList.contains('on')) carregar(); }, 20000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) carregar(); });
 }
-iniciar();
+iniciar().then(() => iniciarPush());
 </script>
 </body>
 </html>
