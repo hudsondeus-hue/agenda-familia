@@ -423,6 +423,19 @@ nav button.gear:active .i{transform:rotate(45deg)}
 .pedido .av{width:20px;height:20px;border-radius:50%;background:var(--c);color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center}
 .pedido.sem{padding:2px 9px;background:var(--chip);border-color:transparent}
 .li.done .pedido{opacity:.7}
+.ir-res{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:12px;margin-bottom:12px}
+.ir-tot{flex:none;width:74px;height:74px;border-radius:18px;background:var(--grad);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ir-tot b{font-family:Montserrat,system-ui,sans-serif;font-size:26px;line-height:1}
+.ir-tot small{font-size:10.5px;font-weight:800;opacity:.9}
+.ir-pes{flex:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.ir-p{display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:12px;padding:5px 8px 5px 5px;cursor:pointer;font-size:13px;font-weight:700;color:var(--ink);text-align:left}
+.ir-p .av{width:24px;height:24px;border-radius:50%;background:var(--c);color:#fff;font-size:12px;font-weight:800;display:grid;place-items:center;flex:none}
+.ir-p .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ir-p b{font-size:15px;color:var(--brand)}
+.ir-p.on{border-color:var(--c);box-shadow:0 0 0 2px color-mix(in srgb,var(--c) 30%,transparent)}
+#irCat:empty{display:none}
+.card.ir{border-left:5px solid var(--bar)}
+.ir-ic{width:46px;height:46px;flex:none;border-radius:14px;background:linear-gradient(160deg,#eff6ff,#dbeafe);display:grid;place-items:center;font-size:22px}
 </style>
 </head>
 <body>
@@ -496,6 +509,14 @@ nav button.gear:active .i{transform:rotate(45deg)}
         <span class="cfg-tx"><b>Configurações</b><small>Pessoas da família, notificações e WhatsApp</small></span><span class="cfg-seta">›</span></button>
     </section>
 
+    <!-- IRPF -->
+    <section id="s-irpf">
+      <div id="irResumo"></div>
+      <div class="chips" id="irQuem"></div>
+      <div class="chips" id="irCat"></div>
+      <div id="irLista"></div>
+    </section>
+
     <!-- FAMÍLIA -->
     <section id="s-familia">
       <button class="cfg-voltar" id="cfgVoltar">‹ Voltar para Ações</button>
@@ -524,6 +545,7 @@ nav button.gear:active .i{transform:rotate(45deg)}
   <button data-tab="escola"><span class="i">🎒</span>Escola<span class="badge" id="tfBadge" style="display:none"></span></button>
   <button data-tab="mercado"><span class="i">🛒</span>Mercado<span class="badge" id="mkBadge" style="display:none"></span></button>
   <button data-tab="acoes"><span class="i">✅</span>Ações</button>
+  <button data-tab="irpf"><span class="i">🧾</span>IRPF</button>
 </div></nav>
 
 <div class="overlay" id="ov"><div class="sheet" id="sheet"></div></div>
@@ -531,10 +553,10 @@ nav button.gear:active .i{transform:rotate(45deg)}
 
 <script>
 // ================== Estado e utilidades ==================
-const S = { membros: [], eventos: [], tarefas: [], mercado: [], acoes: [] };
+const S = { membros: [], eventos: [], tarefas: [], mercado: [], acoes: [], irpf: [] };
 const UI = { tab: 'agenda', acF: 'abertas', acQuem: 'todos' };
 const CORES = ['#1e40af','#d9774a','#3b82f6','#a855f7','#e11d48','#0d9488','#ca8a04','#475569'];
-const TITULOS = { agenda:'Agenda', escola:'Tarefas escolares', mercado:'Compra da semana', acoes:'Ações Futuras', familia:'Configurações' };
+const TITULOS = { agenda:'Agenda', escola:'Tarefas escolares', mercado:'Compra da semana', acoes:'Ações Futuras', irpf:'Documentos do IRPF', familia:'Configurações' };
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -678,6 +700,7 @@ async function carregar(forcar){
     S.eventos = j.eventos.sort((x, y) => x.data.localeCompare(y.data) || (x.hora || '').localeCompare(y.hora || ''));
     S.tarefas = (j.tarefas || []).sort((x, y) => x.data.localeCompare(y.data) || (x.hora || '').localeCompare(y.hora || ''));
     S.mercado = j.supermercado.sort(porTexto('created_at'));
+    S.irpf = (j.irpf || []).sort((x, y) => String(y.created_at || '').localeCompare(String(x.created_at || '')));
     S.acoes = j.acoes.sort((x, y) => (x.prazo || '9999').localeCompare(y.prazo || '9999'));
     render();
     return true;
@@ -686,7 +709,7 @@ async function carregar(forcar){
 }
 
 function render(){
-  renderHeader(); renderLinha('agenda'); renderLinha('escola'); renderMercado(); renderAcoes(); renderFamilia();
+  renderHeader(); renderLinha('agenda'); renderLinha('escola'); renderMercado(); renderAcoes(); renderIrpf(); renderFamilia();
 }
 
 // ================== Agenda ==================
@@ -834,7 +857,7 @@ function anexosLinks(e){
 
 // ---------- Menu do anexo: abrir, baixar, enviar pelo WhatsApp ----------
 function acharAnexo(id){
-  for (const lista of [S.eventos, S.tarefas]) for (const x of lista) { const a = (x.anexos || []).find(y => y.id === id); if (a) return { a, item: x }; }
+  for (const lista of [S.eventos, S.tarefas, S.irpf]) for (const x of lista) { const a = (x.anexos || []).find(y => y.id === id); if (a) return { a, item: x }; }
   return null;
 }
 async function arquivoDoAnexo(a){
@@ -846,14 +869,14 @@ function menuAnexo(id){
   const { a, item } = achado;
   const quando = item.data ? dataLonga(item.data) + (item.hora ? ' às ' + item.hora.slice(0, 5) : '') : '';
   abrir(`<h2>${iconeAnexo(a)} ${esc(a.nome)}</h2>
-    <div style="font-size:14px;color:var(--muted);margin-bottom:6px">${esc(item.nome)}${quando ? ' · ' + esc(quando) : ''} · ${tamanhoTxt(a.tamanho || 0)}</div>
+    <div style="font-size:14px;color:var(--muted);margin-bottom:6px">${esc(item.nome || item.descricao || '')}${quando ? ' · ' + esc(quando) : ''} · ${tamanhoTxt(a.tamanho || 0)}</div>
     <div class="anx-menu">
       <a class="btn sec" href="${linkAnexo(a)}" target="_blank" rel="noopener">👁️ Abrir</a>
       <a class="btn sec" href="${linkAnexo(a)}&baixar=1" download="${esc(a.nome)}">⬇️ Baixar</a>
       <button class="btn zap" id="anxZap">📲 Enviar pelo WhatsApp</button>
     </div>`);
   $('#anxZap').onclick = async ev => {
-    const btn = ev.currentTarget, legenda = `${item.nome}${quando ? ' — ' + quando : ''}`;
+    const btn = ev.currentTarget, legenda = `${item.nome || item.descricao || ''}${quando ? ' — ' + quando : ''}`;
     btn.disabled = true; btn.textContent = 'Preparando…';
     try {
       const f = await arquivoDoAnexo(a);
@@ -1142,6 +1165,140 @@ function formAcao(a){
   };
 }
 
+// ================== IRPF ==================
+const CAT_IR = [['Rendimentos','💼'],['Saúde','🩺'],['Educação','🎓'],['Bancos e investimentos','🏦'],['Bens e imóveis','🏠'],['Recibos e despesas','🧾'],['Outros','📎']];
+const icoCat = c => (CAT_IR.find(x => x[0] === c) || CAT_IR[CAT_IR.length - 1])[1];
+const anoBasePadrao = () => { const d = new Date(); return d.getMonth() <= 4 ? d.getFullYear() - 1 : d.getFullYear(); };
+UI.irQuem = 'todos'; UI.irCat = 'todas';
+function renderIrpf(){
+  const docs = S.irpf;
+  // Resumo: quantos documentos de cada pessoa
+  const cont = id => docs.filter(d => d.membro === id).length;
+  $('#irResumo').innerHTML = `<div class="ir-res">
+    <div class="ir-tot"><b>${docs.length}</b><small>documento${docs.length === 1 ? '' : 's'}</small></div>
+    <div class="ir-pes">${S.membros.map(m => `<button class="ir-p ${UI.irQuem === m.id ? 'on' : ''}" data-irq="${m.id}" style="--c:${esc(m.cor)}">
+      <span class="av">${esc(inicial(m.nome))}</span><span class="nm">${esc(m.nome)}</span><b>${cont(m.id)}</b></button>`).join('')}</div></div>`;
+  $('#irQuem').innerHTML = [`<button class="chip ${UI.irQuem==='todos'?'on':''}" data-irq="todos">Todos</button>`]
+    .concat(S.membros.map(m => `<button class="chip ${UI.irQuem===m.id?'on':''}" data-irq="${m.id}"><span class="dot" style="background:${esc(m.cor)}"></span>${esc(m.nome)}</button>`)).join('');
+  const usadas = [...new Set(docs.map(d => d.categoria || 'Outros'))];
+  $('#irCat').innerHTML = usadas.length > 1 ? [`<button class="chip ${UI.irCat==='todas'?'on':''}" data-irc="todas">Todas</button>`]
+    .concat(CAT_IR.filter(c => usadas.includes(c[0])).map(([c, i]) => `<button class="chip ${UI.irCat===c?'on':''}" data-irc="${esc(c)}">${i} ${esc(c)}</button>`)).join('') : '';
+
+  let lst = docs.filter(d => (UI.irQuem === 'todos' || d.membro === UI.irQuem) && (UI.irCat === 'todas' || (d.categoria || 'Outros') === UI.irCat));
+  if (!lst.length) {
+    $('#irLista').innerHTML = `<div class="empty"><div class="ic">🧾</div>${docs.length ? 'Nenhum documento com esse filtro.' : 'Nenhum documento ainda.<br>Toque no <b>+</b> para guardar informes, recibos e comprovantes.'}</div>`;
+    return;
+  }
+  // Agrupa por ano-base, do mais recente
+  const porAno = {}; for (const d of lst) (porAno[d.ano || 'Sem ano'] ||= []).push(d);
+  UI.irFechados ||= new Set();
+  let html = '', k = 0;
+  for (const ano of Object.keys(porAno).sort().reverse()) {
+    const itens = porAno[ano], fechado = UI.irFechados.has(ano);
+    const tit = ano === 'Sem ano' ? 'Sem ano' : `IRPF ${+ano + 1}`;
+    html += `<button class="mes-h ${+ano === anoBasePadrao() ? 'atual' : ''} ${fechado ? 'fechado' : ''}" data-ira="${esc(ano)}">
+      <span class="mes-n">${esc(tit)}${ano !== 'Sem ano' ? `<small>ano-base ${esc(ano)}</small>` : ''}</span>
+      <span class="mes-q">${itens.length} doc${itens.length === 1 ? '' : 's'}<i>›</i></span></button><div class="mes-b" ${fechado ? 'hidden' : ''}>`;
+    html += itens.map(d => {
+      const m = membro(d.membro);
+      return `<div class="card ir anim" data-ir="${d.id}" style="--bar:${m ? esc(m.cor) : 'var(--line)'};animation-delay:${Math.min(k++, 8) * 40}ms">
+        <div class="ir-ic">${icoCat(d.categoria)}</div>
+        <div class="body"><div class="t">${esc(d.descricao)}</div>
+          <div class="who">${m ? tagMembro(m.id) : ''}<span class="tag">${esc(d.categoria || 'Outros')}</span></div>
+          ${anexosLinks(d) || '<div class="d" style="margin-top:6px">Sem arquivo anexado</div>'}</div></div>`;
+    }).join('') + '</div>';
+  }
+  $('#irLista').innerHTML = html;
+}
+document.getElementById('s-irpf').addEventListener('click', e => {
+  if (e.target.closest('a')) return;
+  const q = e.target.closest('[data-irq]'); if (q) { UI.irQuem = UI.irQuem === q.dataset.irq && q.dataset.irq !== 'todos' ? 'todos' : q.dataset.irq; vibrar(); return renderIrpf(); }
+  const c = e.target.closest('[data-irc]'); if (c) { UI.irCat = c.dataset.irc; vibrar(); return renderIrpf(); }
+  const a = e.target.closest('[data-ira]');
+  if (a) { const g = a.dataset.ira; UI.irFechados.has(g) ? UI.irFechados.delete(g) : UI.irFechados.add(g);
+    const f = UI.irFechados.has(g); a.classList.toggle('fechado', f); a.nextElementSibling.hidden = f; vibrar(); return; }
+  const card = e.target.closest('[data-ir]'); if (card) formIrpf(S.irpf.find(x => x.id === card.dataset.ir));
+});
+
+function formIrpf(d){
+  let dono = d?.membro || (UI.irQuem !== 'todos' ? UI.irQuem : euSou()) || '';
+  let cat = d?.categoria || (UI.irCat !== 'todas' ? UI.irCat : 'Outros');
+  const anoAtual = anoBasePadrao(), anos = [anoAtual + 1, anoAtual, anoAtual - 1, anoAtual - 2, anoAtual - 3, anoAtual - 4];
+  const anoSel = d?.ano || anoAtual;
+  abrir(`
+    <h2>${d ? 'Editar documento' : 'Novo documento do IRPF'}</h2>
+    <form id="fIr">
+      <label>Descrição</label><textarea name="descricao" required placeholder="Ex.: Informe de rendimentos do banco, recibo do dentista...">${esc(d?.descricao)}</textarea>
+      <label>De quem é o documento?</label>
+      <div class="who-pick" id="irDono">${S.membros.map(m => `<button type="button" class="chip ${dono===m.id?'on':''}" data-m="${m.id}"><span class="dot" style="background:${esc(m.cor)}"></span>${esc(m.nome)}</button>`).join('')}</div>
+      ${S.membros.length ? '' : '<div style="font-size:13px;color:var(--muted);margin-top:6px">Cadastre as pessoas em Ações → Configurações.</div>'}
+      <label>Tipo</label>
+      <div class="who-pick" id="irTipo">${CAT_IR.map(([c, i]) => `<button type="button" class="chip ${cat===c?'on':''}" data-c="${esc(c)}">${i} ${esc(c)}</button>`).join('')}</div>
+      <label>Ano-base</label>
+      <select name="ano">${anos.map(a => `<option value="${a}" ${+anoSel===a?'selected':''}>${a} (declaração IRPF ${a + 1})</option>`).join('')}</select>
+      <label>Arquivos</label>
+      <div class="files" id="irFiles"></div>
+      <label class="attach">📎 Anexar arquivo ou foto<input type="file" id="irFile" multiple hidden></label>
+      <div style="font-size:12px;color:var(--muted);margin-top:4px">PDF, foto, planilha… até 3 MB cada (fotos grandes são reduzidas sozinhas).</div>
+      <div class="actions">
+        ${d ? '<button type="button" class="btn danger" id="irDel">Excluir</button>' : ''}
+        <button class="btn" type="submit">Salvar</button>
+      </div>
+    </form>`);
+  $('#irDono').onclick = e => { const b = e.target.closest('[data-m]'); if (!b) return; dono = b.dataset.m; vibrar(); $('#irDono').querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === b)); };
+  $('#irTipo').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; cat = b.dataset.c; vibrar(); $('#irTipo').querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === b)); };
+
+  const pendentes = []; let existentes = (d?.anexos || []).slice(), idSalvo = null;
+  const desenhar = () => {
+    $('#irFiles').innerHTML = existentes.map(a => `<div class="file"><span>${iconeAnexo(a)}</span>
+        <div class="n"><a href="${linkAnexo(a)}" target="_blank" rel="noopener">${esc(a.nome)}</a></div>
+        <span class="s">${tamanhoTxt(a.tamanho || 0)}</span><button type="button" class="x" data-rmf="${a.id}" aria-label="Remover">×</button></div>`).join('')
+      + pendentes.map((a, i) => `<div class="file pend"><span>${iconeAnexo(a)}</span><div class="n">${esc(a.nome)}</div>
+        <span class="s">a enviar · ${tamanhoTxt(a.tamanho)}</span><button type="button" class="x" data-rmp="${i}" aria-label="Remover">×</button></div>`).join('')
+      || '<div style="font-size:13px;color:var(--muted)">Nenhum arquivo.</div>';
+  };
+  desenhar();
+  $('#irFile').onchange = async ev => {
+    for (const f of ev.target.files) { try { pendentes.push(await prepararArquivo(f)); } catch (err) { toast(err.message); } }
+    ev.target.value = ''; desenhar();
+  };
+  $('#irFiles').onclick = async ev => {
+    const p = ev.target.closest('[data-rmp]'); if (p) { pendentes.splice(+p.dataset.rmp, 1); return desenhar(); }
+    const r = ev.target.closest('[data-rmf]');
+    if (r) {
+      if (!confirm('Remover este arquivo?')) return;
+      const resp = await fetch(`/api/arquivo?id=${r.dataset.rmf}&evento=${d.id}&tabela=irpf`, { method:'DELETE' });
+      if (!resp.ok) return toast('Não consegui remover');
+      existentes = existentes.filter(a => a.id !== r.dataset.rmf); desenhar(); toast('Arquivo removido'); carregar();
+    }
+  };
+  $('#fIr').onsubmit = async ev => {
+    ev.preventDefault();
+    if (!dono) return toast('Escolha de quem é o documento');
+    const f = new FormData(ev.target);
+    const dados = { descricao: f.get('descricao').trim(), membro: dono, categoria: cat, ano: +f.get('ano') };
+    if (!dados.descricao) return toast('Escreva uma descrição');
+    const btn = ev.target.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Salvando…';
+    const idExist = d ? d.id : idSalvo;
+    const r = idExist ? await db.from('irpf').update(dados).eq('id', idExist) : await db.from('irpf').insert(dados);
+    if (r.error) { btn.disabled = false; btn.textContent = 'Salvar'; return toast('Erro: ' + r.error.message); }
+    const id = idSalvo = idExist || r.data.id;
+    let falhas = 0; const total = pendentes.length;
+    for (let i = 0; pendentes.length > falhas; i++) {
+      btn.textContent = `Enviando arquivo ${i + 1} de ${total}…`;
+      try { await enviarAnexo(id, pendentes[falhas], 'irpf'); pendentes.splice(falhas, 1); }
+      catch (err) { falhas++; toast(err.message); }
+    }
+    desenhar(); await carregar();
+    if (!falhas) { toast('Documento salvo'); fechar(); }
+    else { btn.disabled = false; btn.textContent = 'Salvar'; }
+  };
+  if (d) $('#irDel').onclick = async () => {
+    if (!confirm('Excluir este documento e os arquivos dele?')) return;
+    if (await op(db.from('irpf').delete().eq('id', d.id), 'Documento excluído')) fechar();
+  };
+}
+
 // ================== Família ==================
 function renderFamilia(){
   renderNotif();
@@ -1209,7 +1366,7 @@ function irPara(tab){
   window.scrollTo(0, 0);
 }
 document.querySelector('nav').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) irPara(b.dataset.tab); };
-$('#fab').onclick = () => ({ agenda: () => formItem('agenda', null, LT.agenda.u.dia), escola: () => formItem('escola', null, LT.escola.u.dia), acoes: () => formAcao(), familia: () => formMembro() })[UI.tab]?.();
+$('#fab').onclick = () => ({ agenda: () => formItem('agenda', null, LT.agenda.u.dia), escola: () => formItem('escola', null, LT.escola.u.dia), acoes: () => formAcao(), irpf: () => formIrpf(), familia: () => formMembro() })[UI.tab]?.();
 
 // ================== Eventos de clique ==================
 for (const k of Object.keys(LT)) {

@@ -9,14 +9,16 @@ const CAMPOS = {
   eventos: ['data', 'hora', 'nome', 'descricao', 'membros'],
   tarefas: ['data', 'hora', 'nome', 'descricao', 'membros', 'materia', 'feito'],
   supermercado: ['item', 'quantidade', 'adicionado_por', 'comprado'],
-  acoes: ['nome', 'descricao', 'responsavel', 'prazo', 'status']
+  acoes: ['nome', 'descricao', 'responsavel', 'prazo', 'status'],
+  irpf: ['descricao', 'membro', 'ano', 'categoria']
 };
 const PADRAO = {
   membros: { cor: '#3b82f6', avisar: true },
   eventos: { hora: null, descricao: null, membros: [], anexos: [] },
   tarefas: { hora: null, descricao: null, membros: [], materia: null, feito: false, anexos: [] },
   supermercado: { quantidade: null, adicionado_por: null, comprado: false },
-  acoes: { descricao: null, responsavel: null, prazo: null, status: 'Pendente' }
+  acoes: { descricao: null, responsavel: null, prazo: null, status: 'Pendente' },
+  irpf: { membro: null, ano: null, categoria: 'Outros', anexos: [] }
 };
 const limpar = (t, d = {}) => Object.fromEntries(Object.entries(d).filter(([k]) => CAMPOS[t].includes(k)));
 const casa = (item, filtro) => Object.entries(filtro).every(([k, v]) => item[k] === v);
@@ -50,7 +52,7 @@ export default async function handler(req, res) {
       return res.status(200).json({ alterados: alvos.length });
     }
     if (acao === 'excluir') {
-      if (tabela === 'eventos' || tabela === 'tarefas') await apagarArquivos(alvos.flatMap(e => (e.anexos || []).map(a => a.id)));
+      if (tabela === 'eventos' || tabela === 'tarefas' || tabela === 'irpf') await apagarArquivos(alvos.flatMap(e => (e.anexos || []).map(a => a.id)));
       return res.status(200).json({ excluidos: await excluir(tabela, alvos.map(i => i.id)) });
     }
     return res.status(400).json({ erro: 'ação inválida' });
