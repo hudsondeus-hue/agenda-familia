@@ -444,8 +444,13 @@ nav button.gear:active .i{transform:rotate(45deg)}
 .dg-l{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
 .dg-k{width:56px;flex:none;font-size:11.5px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
 .dg-v{flex:1;min-width:0;font-weight:700;font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
-.dg-cp{flex:none;border:1px solid var(--line);background:#fff;color:var(--brand-2);font-weight:800;font-size:12.5px;padding:8px 10px;border-radius:10px;cursor:pointer;min-height:36px;transition:background .2s,color .2s}
-.dg-cp.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+.dg-cp{flex:none;width:40px;height:40px;display:grid;place-items:center;border:0;background:transparent;color:var(--brand-2);border-radius:12px;cursor:pointer;padding:0;transition:background .2s,color .2s,transform .15s}
+.dg-cp:hover{background:#e6edfb}
+.dg-cp:active{transform:scale(.9)}
+.dg-cp .ic-ok{display:none}
+.dg-cp.ok .ic-cp{display:none}
+.dg-cp.ok .ic-ok{display:block}
+.dg-cp.ok{background:#dcfce7;color:var(--ok)}
 .dg-all{width:100%;margin-top:6px;border:1.5px dashed #b9c7e3;background:transparent;color:var(--brand);font-weight:800;padding:10px;border-radius:12px;cursor:pointer}
 #irDados[hidden],#irDocs[hidden]{display:none}
 </style>
@@ -1337,6 +1342,7 @@ async function copiar(texto, rotulo){
   }
   vibrar(15); toast(`${rotulo} copiado ✓`);
 }
+const ICO_COPIAR = '<svg class="ic-cp" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 15H4.5A1.5 1.5 0 0 1 3 13.5v-9A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5V5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><svg class="ic-ok" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const PAL_DG = ['#2563eb','#a855f7','#0d9488','#f59e0b','#e11d48','#0891b2','#65a30d','#7c3aed'];
 function corDoNome(n){ let s = 0; for (const ch of String(n || '')) s = (s * 31 + ch.charCodeAt(0)) >>> 0; return PAL_DG[s % PAL_DG.length]; }
 function renderDados(){
@@ -1351,7 +1357,7 @@ function renderDados(){
       <div class="dg-h"><span class="av">${esc(inicial(r.nome))}</span><b>${esc(r.nome || '—')}</b>
         <button class="dg-ed" data-dge="${r.id}" aria-label="Editar">✏️ Editar</button></div>
       ${CAMPOS_DG.map(([k, rot]) => r[k] ? `<div class="dg-l"><span class="dg-k">${rot}</span><span class="dg-v">${esc(r[k])}</span>
-        <button class="dg-cp" data-cp="${r.id}" data-k="${k}">📋 Copiar</button></div>` : '').join('')}
+        <button class="dg-cp" data-cp="${r.id}" data-k="${k}" aria-label="Copiar ${rot}" title="Copiar ${rot}">${ICO_COPIAR}</button></div>` : '').join('')}
       <button class="dg-all" data-cpall="${r.id}">Copiar todos os dados</button>
     </div>`;
   }).join('');
