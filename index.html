@@ -1337,6 +1337,8 @@ async function copiar(texto, rotulo){
   }
   vibrar(15); toast(`${rotulo} copiado ✓`);
 }
+const PAL_DG = ['#2563eb','#a855f7','#0d9488','#f59e0b','#e11d48','#0891b2','#65a30d','#7c3aed'];
+function corDoNome(n){ let s = 0; for (const ch of String(n || '')) s = (s * 31 + ch.charCodeAt(0)) >>> 0; return PAL_DG[s % PAL_DG.length]; }
 function renderDados(){
   const box = $('#irDados'); if (!box) return;
   if (!S.dadosgerais.length) {
@@ -1344,7 +1346,7 @@ function renderDados(){
     return;
   }
   box.innerHTML = S.dadosgerais.map(r => {
-    const m = membro(r.membro), cor = m ? m.cor : 'var(--brand-2)';
+    const cor = corDoNome(r.nome);
     return `<div class="dg anim" style="--c:${esc(cor)}">
       <div class="dg-h"><span class="av">${esc(inicial(r.nome))}</span><b>${esc(r.nome || '—')}</b>
         <button class="dg-ed" data-dge="${r.id}" aria-label="Editar">✏️ Editar</button></div>
@@ -1371,13 +1373,10 @@ $('#irDados').onclick = e => {
   const ed = e.target.closest('[data-dge]'); if (ed) formDados(r(ed.dataset.dge));
 };
 function formDados(r){
-  let dono = r?.membro || '';
   abrir(`
     <h2>${r ? 'Editar dados' : 'Novos dados gerais'}</h2>
     <form id="fDg" autocomplete="off">
-      ${S.membros.length ? `<label>De qual pessoa da família? <small style="font-weight:600">(opcional)</small></label>
-      <div class="who-pick" id="dgDono">${S.membros.map(m => `<button type="button" class="chip ${dono===m.id?'on':''}" data-m="${m.id}" data-n="${esc(m.nome)}"><span class="dot" style="background:${esc(m.cor)}"></span>${esc(m.nome)}</button>`).join('')}</div>` : ''}
-      <label>Nome</label><input name="nome" required value="${esc(r?.nome)}" placeholder="Nome completo">
+      <label>Nome</label><input name="nome" required value="${esc(r?.nome)}" placeholder="Pessoa, empresa, médico, escola...">
       <label>CPF</label><input name="cpf" inputmode="numeric" value="${esc(r?.cpf)}" placeholder="000.000.000-00">
       <label>CNPJ</label><input name="cnpj" inputmode="numeric" value="${esc(r?.cnpj)}" placeholder="00.000.000/0000-00">
       <label>RG</label><input name="rg" value="${esc(r?.rg)}" placeholder="Ex.: MG-12.345.678">
@@ -1389,15 +1388,9 @@ function formDados(r){
     </form>`);
   const f = $('#fDg');
   for (const k of ['cpf', 'cnpj']) f[k].oninput = e => { e.target.value = mascara(k, e.target.value); };
-  if ($('#dgDono')) $('#dgDono').onclick = e => {
-    const b = e.target.closest('[data-m]'); if (!b) return;
-    dono = dono === b.dataset.m ? '' : b.dataset.m; vibrar();
-    $('#dgDono').querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.dataset.m === dono));
-    if (dono && !f.nome.value.trim()) f.nome.value = b.dataset.n;
-  };
   f.onsubmit = async ev => {
     ev.preventDefault();
-    const fd = new FormData(f), dados = { membro: dono || null };
+    const fd = new FormData(f), dados = {};
     for (const [k] of CAMPOS_DG) dados[k] = (fd.get(k) || '').trim() || null;
     if (!dados.nome) return toast('Preencha o nome');
     if (await op(r ? db.from('dadosgerais').update(dados).eq('id', r.id) : db.from('dadosgerais').insert(dados), 'Dados salvos')) { fechar(); renderDados(); }
