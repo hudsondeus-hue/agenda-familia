@@ -439,7 +439,9 @@ nav button.gear:active .i{transform:rotate(45deg)}
 .dg{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--c);border-radius:var(--r);box-shadow:var(--shadow);padding:12px 14px;margin-bottom:12px}
 .dg-h{display:flex;align-items:center;gap:10px;margin-bottom:6px}
 .dg-h .av{width:34px;height:34px;border-radius:50%;background:var(--c);color:#fff;font-weight:800;display:grid;place-items:center;flex:none}
-.dg-h b{flex:1;font-size:16px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dg-h{gap:6px}
+.dg-h .av{margin-right:4px}
+.dg-h b{flex:1;font-size:16px;min-width:0;line-height:1.25;overflow-wrap:anywhere}
 .dg-ed{border:0;background:#e6edfb;color:var(--brand);font-weight:800;font-size:12.5px;padding:7px 10px;border-radius:10px;cursor:pointer}
 .dg-l{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
 .dg-k{width:56px;flex:none;font-size:11.5px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
@@ -1355,8 +1357,9 @@ function renderDados(){
     const cor = corDoNome(r.nome);
     return `<div class="dg anim" style="--c:${esc(cor)}">
       <div class="dg-h"><span class="av">${esc(inicial(r.nome))}</span><b>${esc(r.nome || '—')}</b>
+        <button class="dg-cp" data-cp="${r.id}" data-k="nome" aria-label="Copiar nome" title="Copiar nome">${ICO_COPIAR}</button>
         <button class="dg-ed" data-dge="${r.id}" aria-label="Editar">✏️ Editar</button></div>
-      ${CAMPOS_DG.map(([k, rot]) => r[k] ? `<div class="dg-l"><span class="dg-k">${rot}</span><span class="dg-v">${esc(r[k])}</span>
+      ${CAMPOS_DG.filter(([k]) => k !== 'nome').map(([k, rot]) => r[k] ? `<div class="dg-l"><span class="dg-k">${rot}</span><span class="dg-v">${esc(r[k])}</span>
         <button class="dg-cp" data-cp="${r.id}" data-k="${k}" aria-label="Copiar ${rot}" title="Copiar ${rot}">${ICO_COPIAR}</button></div>` : '').join('')}
       <button class="dg-all" data-cpall="${r.id}">Copiar todos os dados</button>
     </div>`;
