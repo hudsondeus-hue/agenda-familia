@@ -10,7 +10,8 @@ const CAMPOS = {
   tarefas: ['data', 'hora', 'nome', 'descricao', 'membros', 'materia', 'feito'],
   supermercado: ['item', 'quantidade', 'adicionado_por', 'comprado'],
   acoes: ['nome', 'descricao', 'responsavel', 'prazo', 'status'],
-  irpf: ['descricao', 'membro', 'ano', 'categoria']
+  irpf: ['descricao', 'membro', 'ano', 'categoria'],
+  dadosgerais: ['nome', 'cpf', 'cnpj', 'rg', 'outros', 'membro']
 };
 const PADRAO = {
   membros: { cor: '#3b82f6', avisar: true },
@@ -18,7 +19,8 @@ const PADRAO = {
   tarefas: { hora: null, descricao: null, membros: [], materia: null, feito: false, anexos: [] },
   supermercado: { quantidade: null, adicionado_por: null, comprado: false },
   acoes: { descricao: null, responsavel: null, prazo: null, status: 'Pendente' },
-  irpf: { membro: null, ano: null, categoria: 'Outros', anexos: [] }
+  irpf: { membro: null, ano: null, categoria: 'Outros', anexos: [] },
+  dadosgerais: { cpf: null, cnpj: null, rg: null, outros: null, membro: null }
 };
 const limpar = (t, d = {}) => Object.fromEntries(Object.entries(d).filter(([k]) => CAMPOS[t].includes(k)));
 const casa = (item, filtro) => Object.entries(filtro).every(([k, v]) => item[k] === v);

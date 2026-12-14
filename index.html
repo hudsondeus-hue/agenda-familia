@@ -436,6 +436,18 @@ nav button.gear:active .i{transform:rotate(45deg)}
 #irCat:empty{display:none}
 .card.ir{border-left:5px solid var(--bar)}
 .ir-ic{width:46px;height:46px;flex:none;border-radius:14px;background:linear-gradient(160deg,#eff6ff,#dbeafe);display:grid;place-items:center;font-size:22px}
+.dg{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--c);border-radius:var(--r);box-shadow:var(--shadow);padding:12px 14px;margin-bottom:12px}
+.dg-h{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.dg-h .av{width:34px;height:34px;border-radius:50%;background:var(--c);color:#fff;font-weight:800;display:grid;place-items:center;flex:none}
+.dg-h b{flex:1;font-size:16px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dg-ed{border:0;background:#e6edfb;color:var(--brand);font-weight:800;font-size:12.5px;padding:7px 10px;border-radius:10px;cursor:pointer}
+.dg-l{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.dg-k{width:56px;flex:none;font-size:11.5px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+.dg-v{flex:1;min-width:0;font-weight:700;font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.dg-cp{flex:none;border:1px solid var(--line);background:#fff;color:var(--brand-2);font-weight:800;font-size:12.5px;padding:8px 10px;border-radius:10px;cursor:pointer;min-height:36px;transition:background .2s,color .2s}
+.dg-cp.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+.dg-all{width:100%;margin-top:6px;border:1.5px dashed #b9c7e3;background:transparent;color:var(--brand);font-weight:800;padding:10px;border-radius:12px;cursor:pointer}
+#irDados[hidden],#irDocs[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -511,10 +523,17 @@ nav button.gear:active .i{transform:rotate(45deg)}
 
     <!-- IRPF -->
     <section id="s-irpf">
-      <div id="irResumo"></div>
-      <div class="chips" id="irQuem"></div>
-      <div class="chips" id="irCat"></div>
-      <div id="irLista"></div>
+      <div class="seg" id="irModo">
+        <button data-m="docs" class="on">📄 Documentos</button>
+        <button data-m="dados">🪪 Dados gerais</button>
+      </div>
+      <div id="irDocs">
+        <div id="irResumo"></div>
+        <div class="chips" id="irQuem"></div>
+        <div class="chips" id="irCat"></div>
+        <div id="irLista"></div>
+      </div>
+      <div id="irDados" hidden></div>
     </section>
 
     <!-- FAMÍLIA -->
@@ -553,7 +572,7 @@ nav button.gear:active .i{transform:rotate(45deg)}
 
 <script>
 // ================== Estado e utilidades ==================
-const S = { membros: [], eventos: [], tarefas: [], mercado: [], acoes: [], irpf: [] };
+const S = { membros: [], eventos: [], tarefas: [], mercado: [], acoes: [], irpf: [], dadosgerais: [] };
 const UI = { tab: 'agenda', acF: 'abertas', acQuem: 'todos' };
 const CORES = ['#1e40af','#d9774a','#3b82f6','#a855f7','#e11d48','#0d9488','#ca8a04','#475569'];
 const TITULOS = { agenda:'Agenda', escola:'Tarefas escolares', mercado:'Compra da semana', acoes:'Ações Futuras', irpf:'Documentos do IRPF', familia:'Configurações' };
@@ -700,6 +719,7 @@ async function carregar(forcar){
     S.eventos = j.eventos.sort((x, y) => x.data.localeCompare(y.data) || (x.hora || '').localeCompare(y.hora || ''));
     S.tarefas = (j.tarefas || []).sort((x, y) => x.data.localeCompare(y.data) || (x.hora || '').localeCompare(y.hora || ''));
     S.mercado = j.supermercado.sort(porTexto('created_at'));
+    S.dadosgerais = (j.dadosgerais || []).sort((x, y) => String(x.nome || '').localeCompare(String(y.nome || ''), 'pt-BR'));
     S.irpf = (j.irpf || []).sort((x, y) => String(y.created_at || '').localeCompare(String(x.created_at || '')));
     S.acoes = j.acoes.sort((x, y) => (x.prazo || '9999').localeCompare(y.prazo || '9999'));
     render();
@@ -709,7 +729,7 @@ async function carregar(forcar){
 }
 
 function render(){
-  renderHeader(); renderLinha('agenda'); renderLinha('escola'); renderMercado(); renderAcoes(); renderIrpf(); renderFamilia();
+  renderHeader(); renderLinha('agenda'); renderLinha('escola'); renderMercado(); renderAcoes(); renderIrpf(); renderDados(); renderFamilia();
 }
 
 // ================== Agenda ==================
@@ -1299,6 +1319,95 @@ function formIrpf(d){
   };
 }
 
+// ================== IRPF · Dados gerais ==================
+UI.irModo = 'docs';
+const CAMPOS_DG = [['nome','Nome'],['cpf','CPF'],['cnpj','CNPJ'],['rg','RG'],['outros','Outros']];
+const soDig = s => String(s || '').replace(/\D/g, '');
+function mascara(campo, v){
+  const d = soDig(v);
+  if (campo === 'cpf') return d.slice(0, 11).replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2');
+  if (campo === 'cnpj') return d.slice(0, 14).replace(/^(\d{2})(\d)/, '$1.$2').replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d)/, '.$1/$2').replace(/(\d{4})(\d{1,2})$/, '$1-$2');
+  return v;
+}
+async function copiar(texto, rotulo){
+  try { await navigator.clipboard.writeText(texto); }
+  catch {
+    const t = document.createElement('textarea'); t.value = texto; t.style.position = 'fixed'; t.style.opacity = '0';
+    document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch {} t.remove();
+  }
+  vibrar(15); toast(`${rotulo} copiado ✓`);
+}
+function renderDados(){
+  const box = $('#irDados'); if (!box) return;
+  if (!S.dadosgerais.length) {
+    box.innerHTML = `<div class="empty"><div class="ic">🪪</div>Nenhum cadastro ainda.<br>Toque no <b>+</b> para cadastrar nome, CPF, CNPJ, RG e outros dados.</div>`;
+    return;
+  }
+  box.innerHTML = S.dadosgerais.map(r => {
+    const m = membro(r.membro), cor = m ? m.cor : 'var(--brand-2)';
+    return `<div class="dg anim" style="--c:${esc(cor)}">
+      <div class="dg-h"><span class="av">${esc(inicial(r.nome))}</span><b>${esc(r.nome || '—')}</b>
+        <button class="dg-ed" data-dge="${r.id}" aria-label="Editar">✏️ Editar</button></div>
+      ${CAMPOS_DG.map(([k, rot]) => r[k] ? `<div class="dg-l"><span class="dg-k">${rot}</span><span class="dg-v">${esc(r[k])}</span>
+        <button class="dg-cp" data-cp="${r.id}" data-k="${k}">📋 Copiar</button></div>` : '').join('')}
+      <button class="dg-all" data-cpall="${r.id}">Copiar todos os dados</button>
+    </div>`;
+  }).join('');
+}
+$('#irModo').onclick = e => {
+  const b = e.target.closest('[data-m]'); if (!b) return;
+  UI.irModo = b.dataset.m; vibrar();
+  $('#irModo').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+  $('#irDocs').hidden = UI.irModo !== 'docs'; $('#irDados').hidden = UI.irModo !== 'dados';
+  if (UI.irModo === 'dados') renderDados();
+};
+$('#irDados').onclick = e => {
+  const r = id => S.dadosgerais.find(x => x.id === id);
+  const cp = e.target.closest('[data-cp]');
+  if (cp) { const reg = r(cp.dataset.cp), k = cp.dataset.k; cp.classList.add('ok'); setTimeout(() => cp.classList.remove('ok'), 1200);
+    return copiar(reg[k], CAMPOS_DG.find(x => x[0] === k)[1]); }
+  const all = e.target.closest('[data-cpall]');
+  if (all) { const reg = r(all.dataset.cpall); return copiar(CAMPOS_DG.filter(([k]) => reg[k]).map(([k, rot]) => `${rot}: ${reg[k]}`).join('\n'), 'Dados'); }
+  const ed = e.target.closest('[data-dge]'); if (ed) formDados(r(ed.dataset.dge));
+};
+function formDados(r){
+  let dono = r?.membro || '';
+  abrir(`
+    <h2>${r ? 'Editar dados' : 'Novos dados gerais'}</h2>
+    <form id="fDg" autocomplete="off">
+      ${S.membros.length ? `<label>De qual pessoa da família? <small style="font-weight:600">(opcional)</small></label>
+      <div class="who-pick" id="dgDono">${S.membros.map(m => `<button type="button" class="chip ${dono===m.id?'on':''}" data-m="${m.id}" data-n="${esc(m.nome)}"><span class="dot" style="background:${esc(m.cor)}"></span>${esc(m.nome)}</button>`).join('')}</div>` : ''}
+      <label>Nome</label><input name="nome" required value="${esc(r?.nome)}" placeholder="Nome completo">
+      <label>CPF</label><input name="cpf" inputmode="numeric" value="${esc(r?.cpf)}" placeholder="000.000.000-00">
+      <label>CNPJ</label><input name="cnpj" inputmode="numeric" value="${esc(r?.cnpj)}" placeholder="00.000.000/0000-00">
+      <label>RG</label><input name="rg" value="${esc(r?.rg)}" placeholder="Ex.: MG-12.345.678">
+      <label>Outros</label><textarea name="outros" placeholder="Título de eleitor, PIS, CNH, conta para restituição...">${esc(r?.outros)}</textarea>
+      <div class="actions">
+        ${r ? '<button type="button" class="btn danger" id="dgDel">Excluir</button>' : ''}
+        <button class="btn" type="submit">Salvar</button>
+      </div>
+    </form>`);
+  const f = $('#fDg');
+  for (const k of ['cpf', 'cnpj']) f[k].oninput = e => { e.target.value = mascara(k, e.target.value); };
+  if ($('#dgDono')) $('#dgDono').onclick = e => {
+    const b = e.target.closest('[data-m]'); if (!b) return;
+    dono = dono === b.dataset.m ? '' : b.dataset.m; vibrar();
+    $('#dgDono').querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.dataset.m === dono));
+    if (dono && !f.nome.value.trim()) f.nome.value = b.dataset.n;
+  };
+  f.onsubmit = async ev => {
+    ev.preventDefault();
+    const fd = new FormData(f), dados = { membro: dono || null };
+    for (const [k] of CAMPOS_DG) dados[k] = (fd.get(k) || '').trim() || null;
+    if (!dados.nome) return toast('Preencha o nome');
+    if (await op(r ? db.from('dadosgerais').update(dados).eq('id', r.id) : db.from('dadosgerais').insert(dados), 'Dados salvos')) { fechar(); renderDados(); }
+  };
+  if (r) $('#dgDel').onclick = async () => {
+    if (!confirm(`Excluir os dados de ${r.nome}?`)) return;
+    if (await op(db.from('dadosgerais').delete().eq('id', r.id), 'Dados excluídos')) { fechar(); renderDados(); }
+  };
+}
+
 // ================== Família ==================
 function renderFamilia(){
   renderNotif();
@@ -1366,7 +1475,7 @@ function irPara(tab){
   window.scrollTo(0, 0);
 }
 document.querySelector('nav').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) irPara(b.dataset.tab); };
-$('#fab').onclick = () => ({ agenda: () => formItem('agenda', null, LT.agenda.u.dia), escola: () => formItem('escola', null, LT.escola.u.dia), acoes: () => formAcao(), irpf: () => formIrpf(), familia: () => formMembro() })[UI.tab]?.();
+$('#fab').onclick = () => ({ agenda: () => formItem('agenda', null, LT.agenda.u.dia), escola: () => formItem('escola', null, LT.escola.u.dia), acoes: () => formAcao(), irpf: () => UI.irModo === 'dados' ? formDados() : formIrpf(), familia: () => formMembro() })[UI.tab]?.();
 
 // ================== Eventos de clique ==================
 for (const k of Object.keys(LT)) {
