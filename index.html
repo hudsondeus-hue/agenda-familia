@@ -455,6 +455,15 @@ nav button.gear:active .i{transform:rotate(45deg)}
 .dg-cp.ok{background:#dcfce7;color:var(--ok)}
 .dg-all{width:100%;margin-top:6px;border:1.5px dashed #b9c7e3;background:transparent;color:var(--brand);font-weight:800;padding:10px;border-radius:12px;cursor:pointer}
 #irDados[hidden],#irDocs[hidden]{display:none}
+.qcol{flex:none;width:68px;align-self:stretch;display:flex;align-items:center;justify-content:center;text-align:center;border-left:1.5px solid var(--line);margin:-12px 0;padding:0 6px;font-weight:800;font-size:15px;color:var(--brand-2);overflow-wrap:anywhere;line-height:1.15}
+.qcol.vazia{color:#b6c2d9;font-weight:600}
+.li.done .qcol{color:var(--muted);text-decoration:line-through}
+.li-cab{display:flex;align-items:center;gap:12px;padding:8px 14px 7px 92px;background:#f4f7fd;border-bottom:1px solid var(--line);font-size:11px;font-weight:800;color:var(--muted);letter-spacing:.6px;text-transform:uppercase}
+.li-cab span:first-child{flex:1}
+.li-cab .qc{width:68px;text-align:center;border-left:1.5px solid var(--line)}
+.li-cab .xc{width:36px;flex:none}
+.li .x{width:36px;flex:none;padding:4px 0;text-align:center}
+.li-cab .qc{flex:none}
 </style>
 </head>
 <body>
@@ -1083,17 +1092,19 @@ function renderMercado(){
     return `<div class="li anim ${i.comprado?'done':''}" data-tg="${i.id}" style="animation-delay:${Math.min(k, 10) * 25}ms">
       <button class="check ${i.comprado?'on':''}" data-tg="${i.id}" aria-label="Marcar"></button>
       <span class="em">${iconeDe(ICONES_MK, i.item, '🛍️')}</span>
-      <div class="body"><div class="t">${esc(i.item)}${i.quantidade ? `<span class="qty">${esc(i.quantidade)}</span>` : ''}</div>
+      <div class="body"><div class="t">${esc(i.item)}</div>
       ${m ? `<div class="pedido" style="--c:${esc(m.cor)}"><span class="av">${esc(inicial(m.nome))}</span>Pedido por <b>${esc(m.nome)}</b></div>`
           : '<div class="pedido sem">Pedido por <b>—</b></div>'}</div>
+      <div class="qcol ${i.quantidade ? '' : 'vazia'}">${i.quantidade ? esc(i.quantidade) : '—'}</div>
       <button class="x" data-rm="${i.id}" aria-label="Remover">×</button>
     </div>`;
   };
-  $('#mkLista').innerHTML = pend.length ? `<div class="list">${pend.map(linha).join('')}</div>`
+  const cab = '<div class="li-cab"><span>Item</span><span class="qc">Qtd</span><span class="xc"></span></div>';
+  $('#mkLista').innerHTML = pend.length ? `<div class="list">${cab}${pend.map(linha).join('')}</div>`
     : feitos.length ? `<div class="empty" style="padding:24px"><div class="ic">🎉</div>Tudo no carrinho!</div>`
     : `<div class="empty"><div class="ic">🛒</div>Lista vazia.<br>Digite acima o que precisa comprar.</div>`;
   $('#mkDoneH').style.display = feitos.length ? '' : 'none';
-  $('#mkDone').innerHTML = feitos.length ? `<div class="list">${feitos.map(linha).join('')}</div>` : '';
+  $('#mkDone').innerHTML = feitos.length ? `<div class="list">${cab}${feitos.map(linha).join('')}</div>` : '';
 }
 
 // ================== Ações Futuras ==================
