@@ -46,6 +46,7 @@ export default async function handler(req, res) {
           : 'Família toda';
         let t = `⏰ *${hora}* — *${e.nome}*\n👤 ${quem}`;
         if (e.descricao) t += `\n📝 ${e.descricao}`;
+        if (e.local) t += `\n📍 ${/^https?:\/\//.test(e.local) ? e.local : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(e.local)}`;
         return t + linkAnexos(e);
       });
 

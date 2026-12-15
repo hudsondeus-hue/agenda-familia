@@ -477,6 +477,13 @@ nav button.gear:active .i{transform:rotate(45deg)}
 .pedido{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .pedido b{overflow:hidden;text-overflow:ellipsis}
 .pedido.sem{border:0;cursor:pointer;font:inherit;font-size:12.5px;color:var(--muted)}
+.loc-row{display:flex;gap:8px}
+.loc-row input{flex:1;min-width:0}
+.loc-colar{width:auto;padding:0 14px;flex:none}
+.loc-ajuda{font-size:12px;color:var(--muted);margin-top:5px}
+.mapa{display:flex;align-items:center;gap:6px;margin-top:8px;padding:7px 10px;border-radius:10px;background:#e8f5ee;color:#14532d;text-decoration:none;font-size:13px;font-weight:700;max-width:100%}
+.mapa .mt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mapa b{flex:none;color:#15803d;font-size:12.5px}
 </style>
 </head>
 <body>
@@ -766,7 +773,7 @@ function render(){
 const LT = {
   agenda: { tabela:'eventos', p:'ag', u:{ quem:'todos', per:'prox', dia:null, mes:null },
     novo:'Novo evento', editar:'Editar evento', salvo:'Evento salvo', excluido:'Evento excluído', excluir:'Excluir este evento?',
-    ph:'Ex.: Dentista da Ana', phDesc:'Endereço, o que levar, observações...', dataLbl:'Data', quemLbl:'De quem é o evento?',
+    ph:'Ex.: Dentista da Ana', phDesc:'O que levar, observações...', dataLbl:'Data', quemLbl:'De quem é o evento?',
     vazio:'Nenhum evento por vir.', vazioPass:'Nenhum evento passado.', emptyIc:'🗓️', icones:() => ICONES_EV, ico:'📌', semPessoa:'🏡 Família toda' },
   escola: { tabela:'tarefas', p:'tf', u:{ quem:'todos', per:'prox', dia:null, mes:null }, escolar:true,
     novo:'Nova tarefa escolar', editar:'Editar tarefa', salvo:'Tarefa salva', excluido:'Tarefa excluída', excluir:'Excluir esta tarefa?',
@@ -785,6 +792,21 @@ function pontos(evs, max = 3){
   const cores = [...new Set(evs.map(corEvento))].slice(0, max);
   return `<span class="dots">${cores.map(c => `<i style="background:${c}"></i>`).join('')}</span>`;
 }
+function urlMapa(local){
+  const v = String(local || '').trim(); if (!v) return '';
+  const m = v.match(/https?:\/\/\S+/); // aceita texto com link no meio (ex.: o que o Maps copia)
+  return m ? m[0] : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(v);
+}
+function textoLocal(local){
+  const v = String(local || '').trim();
+  if (!/https?:\/\//.test(v)) return v;
+  const resto = v.replace(/https?:\/\/\S+/, '').trim();
+  return resto || 'Ver no mapa';
+}
+function linkMapa(e){
+  if (!e.local) return '';
+  return `<a class="mapa" href="${esc(urlMapa(e.local))}" target="_blank" rel="noopener"><span>📍</span><span class="mt">${esc(textoLocal(e.local))}</span><b>Abrir mapa ›</b></a>`;
+}
 function relTarefa(t){
   if (t.feito) return '<span class="rel ok">feita ✓</span>';
   const hoje = hojeISO();
@@ -802,7 +824,7 @@ function cardItem(k, e, i){
   return `<div class="card ev anim ${passado ? 'past' : ''} ${c.escolar && e.feito ? 'feito' : ''}" data-it="${e.id}" style="--bar:${c.escolar && !e.feito && e.data < hojeISO() ? 'var(--bad)' : corEvento(e)};animation-delay:${Math.min(i, 8) * 40}ms">
     <div class="ev-time"><div class="ev-ico">${icone}</div>${e.hora ? esc(e.hora.slice(0,5)) : (c.escolar ? '<small>ENTREGA</small>' : '<small>DIA TODO</small>')}</div>
     <div class="body"><div class="t">${esc(e.nome)}${c.escolar ? relTarefa(e) : relativo(e)}</div>${e.descricao ? `<div class="d">${esc(e.descricao)}</div>` : ''}
-      <div class="who">${c.escolar && e.materia ? `<span class="mat">${esc(e.materia)}</span>` : ''}${quem}</div>${anexosLinks(e)}</div>
+      <div class="who">${c.escolar && e.materia ? `<span class="mat">${esc(e.materia)}</span>` : ''}${quem}</div>${linkMapa(e)}${anexosLinks(e)}</div>
     ${c.escolar ? `<button class="check ${e.feito ? 'on' : ''}" data-feito="${e.id}" aria-label="Marcar como feita"></button>` : ''}
   </div>`;
 }
@@ -986,12 +1008,16 @@ function formItem(k, e, dataPadrao){
         <div><label>Hora</label><input type="time" name="hora" value="${esc(e?.hora ? e.hora.slice(0,5) : '')}"></div>
       </div>
       <label>Descrição</label><textarea name="descricao" placeholder="${c.phDesc}">${esc(e?.descricao)}</textarea>
+      ${c.escolar ? '' : `<label>📍 Local</label>
+      <div class="loc-row"><input name="local" id="evLocal" value="${esc(e?.local)}" placeholder="Cole o link do Google Maps ou digite o endereço" autocomplete="off">
+        <button type="button" class="btn sec loc-colar" id="evColar">Colar</button></div>
+      <div class="loc-ajuda">No Google Maps: abra o lugar → <b>Compartilhar</b> → <b>Copiar link</b>, e cole aqui.</div>`}
       <label>${c.quemLbl}</label>
       <div class="who-pick" id="evQuem">
         <button type="button" class="chip ${sel.size?'':'on'}" data-fam="1">${c.semPessoa}</button>
         ${S.membros.map(m => `<button type="button" class="chip ${sel.has(m.id)?'on':''}" data-m="${m.id}"><span class="dot" style="background:${esc(m.cor)}"></span>${esc(m.nome)}</button>`).join('')}
       </div>
-      ${S.membros.length ? '' : '<div style="font-size:13px;color:var(--muted);margin-top:6px">Cadastre as pessoas na aba Família para escolher de quem é.</div>'}
+      ${S.membros.length ? '' : '<div style="font-size:13px;color:var(--muted);margin-top:6px">Cadastre as pessoas em Ações → Configurações para escolher de quem é.</div>'}
       ${c.escolar ? `<label class="switch"><input type="checkbox" name="feito" ${e?.feito ? 'checked' : ''}> Tarefa já feita</label>` : ''}
       <label>Documentos anexados</label>
       <div class="files" id="evFiles"></div>
@@ -1034,6 +1060,11 @@ function formItem(k, e, dataPadrao){
     }
   };
 
+  if ($('#evColar')) $('#evColar').onclick = async () => {
+    try { const t = (await navigator.clipboard.readText()).trim(); if (!t) return toast('Nada copiado ainda');
+      $('#evLocal').value = t; vibrar(); toast('Local colado ✓'); }
+    catch { $('#evLocal').focus(); toast('Toque e segure no campo e escolha Colar'); }
+  };
   const box = $('#evQuem');
   box.onclick = ev => {
     const b = ev.target.closest('.chip'); if (!b) return;
@@ -1048,6 +1079,7 @@ function formItem(k, e, dataPadrao){
     const dados = {
       nome: f.get('nome').trim(), data: f.get('data'), hora: f.get('hora') || null,
       descricao: f.get('descricao').trim() || null,
+      ...(c.escolar ? {} : { local: (f.get('local') || '').trim() || null }),
       membros: [...box.querySelectorAll('[data-m].on')].map(b => b.dataset.m)
     };
     if (c.escolar) { dados.materia = (f.get('materia') || '').trim() || null; dados.feito = !!f.get('feito'); }

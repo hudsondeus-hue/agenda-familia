@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 
 const CAMPOS = {
   membros: ['nome', 'telefone', 'apikey', 'cor', 'avisar'],
-  eventos: ['data', 'hora', 'nome', 'descricao', 'membros'],
+  eventos: ['data', 'hora', 'nome', 'descricao', 'membros', 'local'],
   tarefas: ['data', 'hora', 'nome', 'descricao', 'membros', 'materia', 'feito'],
   supermercado: ['item', 'quantidade', 'adicionado_por', 'comprado'],
   acoes: ['nome', 'descricao', 'responsavel', 'prazo', 'status'],
