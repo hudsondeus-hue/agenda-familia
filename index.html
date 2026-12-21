@@ -560,16 +560,16 @@ nav button.gear:active .i{transform:rotate(45deg)}
     <!-- IRPF -->
     <section id="s-irpf">
       <div class="seg" id="irModo">
-        <button data-m="docs" class="on">📄 Documentos</button>
-        <button data-m="dados">🪪 Dados gerais</button>
+        <button data-m="dados" class="on">🪪 Dados gerais</button>
+        <button data-m="docs">🧾 Imposto de Renda</button>
       </div>
-      <div id="irDocs">
+      <div id="irDocs" hidden>
         <div id="irResumo"></div>
         <div class="chips" id="irQuem"></div>
         <div class="chips" id="irCat"></div>
         <div id="irLista"></div>
       </div>
-      <div id="irDados" hidden></div>
+      <div id="irDados"></div>
     </section>
 
     <!-- FAMÍLIA -->
@@ -1407,7 +1407,7 @@ function formIrpf(d){
 }
 
 // ================== IRPF · Dados gerais ==================
-UI.irModo = 'docs';
+UI.irModo = 'dados';
 const CAMPOS_DG = [['nome','Nome'],['cpf','CPF'],['cnpj','CNPJ'],['rg','RG'],['outros','Outros']];
 const soDig = s => String(s || '').replace(/\D/g, '');
 function mascara(campo, v){
