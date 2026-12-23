@@ -6,7 +6,7 @@ import { obter, salvar, gravarArquivo, lerArquivo, apagarArquivos } from './_lib
 import { randomUUID } from 'node:crypto';
 
 const LIMITE = 3.3 * 1024 * 1024; // ~3 MB por arquivo (limite de envio da Vercel é 4,5 MB)
-const tabelaDe = t => ['tarefas', 'irpf', 'dadosgerais'].includes(t) ? t : 'eventos';
+const tabelaDe = t => ['tarefas', 'irpf'].includes(t) ? t : 'eventos';
 const uuid = v => /^[0-9a-f-]{36}$/i.test(v || '');
 
 export default async function handler(req, res) {
