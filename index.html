@@ -931,7 +931,7 @@ function anexosLinks(e){
 
 // ---------- Menu do anexo: abrir, baixar, enviar pelo WhatsApp ----------
 function acharAnexo(id){
-  for (const lista of [S.eventos, S.tarefas, S.irpf]) for (const x of lista) { const a = (x.anexos || []).find(y => y.id === id); if (a) return { a, item: x }; }
+  for (const lista of [S.eventos, S.tarefas, S.irpf, S.dadosgerais]) for (const x of lista) { const a = (x.anexos || []).find(y => y.id === id); if (a) return { a, item: x }; }
   return null;
 }
 async function arquivoDoAnexo(a){
@@ -1444,6 +1444,7 @@ function renderDados(){
         <button class="dg-ed" data-dge="${r.id}" aria-label="Editar">✏️ Editar</button></div>
       ${CAMPOS_DG.filter(([k]) => k !== 'nome').map(([k, rot]) => r[k] ? `<div class="dg-l"><span class="dg-k">${rot}</span><span class="dg-v">${esc(r[k])}</span>
         <button class="dg-cp" data-cp="${r.id}" data-k="${k}" aria-label="Copiar ${rot}" title="Copiar ${rot}">${ICO_COPIAR}</button></div>` : '').join('')}
+      ${anexosLinks(r)}
       <button class="dg-all" data-cpall="${r.id}">Copiar todos os dados</button>
     </div>`;
   }).join('');
@@ -1473,6 +1474,10 @@ function formDados(r){
       <label>CNPJ</label><input name="cnpj" inputmode="numeric" value="${esc(r?.cnpj)}" placeholder="00.000.000/0000-00">
       <label>RG</label><input name="rg" value="${esc(r?.rg)}" placeholder="Ex.: MG-12.345.678">
       <label>Outros</label><textarea name="outros" placeholder="Título de eleitor, PIS, CNH, conta para restituição...">${esc(r?.outros)}</textarea>
+      <label>Anexos</label>
+      <div class="files" id="dgFiles"></div>
+      <label class="attach">📎 Anexar arquivo ou foto<input type="file" id="dgFile" multiple hidden></label>
+      <div style="font-size:12px;color:var(--muted);margin-top:4px">PDF, foto, planilha… até 3 MB cada (fotos grandes são reduzidas sozinhas).</div>
       <div class="actions">
         ${r ? '<button type="button" class="btn danger" id="dgDel">Excluir</button>' : ''}
         <button class="btn" type="submit">Salvar</button>
@@ -1480,15 +1485,52 @@ function formDados(r){
     </form>`);
   const f = $('#fDg');
   for (const k of ['cpf', 'cnpj']) f[k].oninput = e => { e.target.value = mascara(k, e.target.value); };
+  const pendentes = []; let existentes = (r?.anexos || []).slice(), idSalvo = null;
+  const desenhar = () => {
+    $('#dgFiles').innerHTML = existentes.map(a => `<div class="file"><span>${iconeAnexo(a)}</span>
+        <div class="n"><a href="${linkAnexo(a)}" target="_blank" rel="noopener">${esc(a.nome)}</a></div>
+        <span class="s">${tamanhoTxt(a.tamanho || 0)}</span><button type="button" class="x" data-rmf="${a.id}" aria-label="Remover">×</button></div>`).join('')
+      + pendentes.map((a, i) => `<div class="file pend"><span>${iconeAnexo(a)}</span><div class="n">${esc(a.nome)}</div>
+        <span class="s">a enviar · ${tamanhoTxt(a.tamanho)}</span><button type="button" class="x" data-rmp="${i}" aria-label="Remover">×</button></div>`).join('')
+      || '<div style="font-size:13px;color:var(--muted)">Nenhum anexo.</div>';
+  };
+  desenhar();
+  $('#dgFile').onchange = async ev => {
+    for (const a of ev.target.files) { try { pendentes.push(await prepararArquivo(a)); } catch (err) { toast(err.message); } }
+    ev.target.value = ''; desenhar();
+  };
+  $('#dgFiles').onclick = async ev => {
+    const p = ev.target.closest('[data-rmp]'); if (p) { pendentes.splice(+p.dataset.rmp, 1); return desenhar(); }
+    const x = ev.target.closest('[data-rmf]');
+    if (x) {
+      if (!confirm('Remover este anexo?')) return;
+      const resp = await fetch(`/api/arquivo?id=${x.dataset.rmf}&evento=${r.id}&tabela=dadosgerais`, { method:'DELETE' });
+      if (!resp.ok) return toast('Não consegui remover');
+      existentes = existentes.filter(a => a.id !== x.dataset.rmf); desenhar(); toast('Anexo removido'); carregar();
+    }
+  };
   f.onsubmit = async ev => {
     ev.preventDefault();
     const fd = new FormData(f), dados = {};
     for (const [k] of CAMPOS_DG) dados[k] = (fd.get(k) || '').trim() || null;
     if (!dados.nome) return toast('Preencha o nome');
-    if (await op(r ? db.from('dadosgerais').update(dados).eq('id', r.id) : db.from('dadosgerais').insert(dados), 'Dados salvos')) { fechar(); renderDados(); }
+    const btn = f.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Salvando…';
+    const idExist = r ? r.id : idSalvo;
+    const res = idExist ? await db.from('dadosgerais').update(dados).eq('id', idExist) : await db.from('dadosgerais').insert(dados);
+    if (res.error) { btn.disabled = false; btn.textContent = 'Salvar'; return toast('Erro: ' + res.error.message); }
+    const id = idSalvo = idExist || res.data.id;
+    let falhas = 0; const total = pendentes.length;
+    for (let i = 0; pendentes.length > falhas; i++) {
+      btn.textContent = `Enviando anexo ${i + 1} de ${total}…`;
+      try { await enviarAnexo(id, pendentes[falhas], 'dadosgerais'); pendentes.splice(falhas, 1); }
+      catch (err) { falhas++; toast(err.message); }
+    }
+    desenhar(); await carregar();
+    if (!falhas) { toast('Dados salvos'); fechar(); renderDados(); }
+    else { btn.disabled = false; btn.textContent = 'Salvar'; }
   };
   if (r) $('#dgDel').onclick = async () => {
-    if (!confirm(`Excluir os dados de ${r.nome}?`)) return;
+    if (!confirm(`Excluir os dados de ${r.nome}${existentes.length ? ' e os anexos' : ''}?`)) return;
     if (await op(db.from('dadosgerais').delete().eq('id', r.id), 'Dados excluídos')) { fechar(); renderDados(); }
   };
 }

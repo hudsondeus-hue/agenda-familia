@@ -20,7 +20,7 @@ const PADRAO = {
   supermercado: { quantidade: null, adicionado_por: null, comprado: false },
   acoes: { descricao: null, responsavel: null, prazo: null, status: 'Pendente' },
   irpf: { membro: null, ano: null, categoria: 'Outros', anexos: [] },
-  dadosgerais: { cpf: null, cnpj: null, rg: null, outros: null, membro: null }
+  dadosgerais: { cpf: null, cnpj: null, rg: null, outros: null, membro: null, anexos: [] }
 };
 const limpar = (t, d = {}) => Object.fromEntries(Object.entries(d).filter(([k]) => CAMPOS[t].includes(k)));
 const casa = (item, filtro) => Object.entries(filtro).every(([k, v]) => item[k] === v);
@@ -54,7 +54,7 @@ export default async function handler(req, res) {
       return res.status(200).json({ alterados: alvos.length });
     }
     if (acao === 'excluir') {
-      if (tabela === 'eventos' || tabela === 'tarefas' || tabela === 'irpf') await apagarArquivos(alvos.flatMap(e => (e.anexos || []).map(a => a.id)));
+      if (['eventos', 'tarefas', 'irpf', 'dadosgerais'].includes(tabela)) await apagarArquivos(alvos.flatMap(e => (e.anexos || []).map(a => a.id)));
       return res.status(200).json({ excluidos: await excluir(tabela, alvos.map(i => i.id)) });
     }
     return res.status(400).json({ erro: 'ação inválida' });
